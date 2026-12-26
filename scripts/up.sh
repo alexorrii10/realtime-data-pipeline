@@ -21,7 +21,7 @@ api=http://127.0.0.1:8181/management/v1
 if ! curl -fsS "$api/info" | grep -q '"bootstrapped":true'; then
   # The catalog asks a person to accept its terms the first time. The script does not do it for you.
   if [ "${ACCEPT_LAKEKEEPER_TERMS:-}" != yes ]; then
-    log "Lakekeeper needs you to accept its terms of use: https://docs.lakekeeper.io/about/terms-of-use/"
+    log "Lakekeeper needs you to accept its terms of use: https://docs.lakekeeper.io/docs/latest/bootstrap/ (license: https://docs.lakekeeper.io/about/license/)"
     log "If you agree, run: ACCEPT_LAKEKEEPER_TERMS=yes make up"; exit 3
   fi
   curl -fsS -X POST "$api/bootstrap" -H 'content-type: application/json' -d '{"accept-terms-of-use":true}'
