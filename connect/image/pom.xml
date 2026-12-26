@@ -1,0 +1,13 @@
+<!-- Only resolves the official Iceberg libraries from Maven Central. Nothing is compiled. -->
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>pipeline</groupId><artifactId>iceberg-sink</artifactId><version>1</version>
+  <properties><iceberg>1.12.0</iceberg><hadoop>3.4.2</hadoop></properties>
+  <dependencies>
+    <dependency><groupId>org.apache.iceberg</groupId><artifactId>iceberg-kafka-connect</artifactId><version>${iceberg}</version></dependency>
+    <dependency><groupId>org.apache.iceberg</groupId><artifactId>iceberg-parquet</artifactId><version>${iceberg}</version></dependency>
+    <dependency><groupId>org.apache.iceberg</groupId><artifactId>iceberg-aws-bundle</artifactId><version>${iceberg}</version></dependency>
+    <dependency><groupId>org.apache.hadoop</groupId><artifactId>hadoop-client-api</artifactId><version>${hadoop}</version></dependency>
+    <dependency><groupId>org.apache.hadoop</groupId><artifactId>hadoop-client-runtime</artifactId><version>${hadoop}</version></dependency>
+  </dependencies>
+</project>

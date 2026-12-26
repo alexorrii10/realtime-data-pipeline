@@ -1,0 +1,19 @@
+name: reservations
+version: "1.0"
+profile: lake
+model-paths: [models]
+test-paths: [tests]
+macro-paths: [macros]
+clean-targets: [target]
+vars:
+  # How far back each run rereads Bronze, measured by arrival time. Covers files that were committed
+  # while the previous run was reading. Rereading is free of risk: applying an event twice changes nothing.
+  lookback_minutes: 60
+  # Reprocess a range: --vars '{from: "2026-12-01", to: "2026-12-31"}'
+  from: ""
+  to: ""
+models:
+  reservations:
+    silver: { +schema: silver }
+    # Built and tested here, and only then published to `gold` (scripts/publish.py).
+    gold: { +schema: gold_next, +materialized: table }

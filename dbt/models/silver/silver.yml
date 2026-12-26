@@ -1,0 +1,11 @@
+version: 2
+models:
+  - name: silver_reservations
+    description: One row per reservation with its last known state. Deleted ones stay, marked.
+    columns:
+      - { name: id, data_tests: [unique, not_null] }
+      - { name: status, data_tests: [{ accepted_values: { arguments: { values: [confirmed, cancelled, completed] } } }] }
+      - { name: lsn, data_tests: [not_null] }
+  - { name: silver_businesses, columns: [{ name: id, data_tests: [unique, not_null] }] }
+  - { name: silver_resources, columns: [{ name: id, data_tests: [unique, not_null] }] }
+  - { name: silver_customers, columns: [{ name: id, data_tests: [unique, not_null] }] }

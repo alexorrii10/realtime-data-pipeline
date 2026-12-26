@@ -1,0 +1,4 @@
+lake:
+  target: local
+  outputs:
+    local: { type: trino, method: none, user: dbt, host: trino, port: 8080, database: lake, schema: silver, threads: 2, http_scheme: http }

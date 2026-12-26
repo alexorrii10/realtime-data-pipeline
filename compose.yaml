@@ -1,0 +1,147 @@
+name: pipeline
+x-small: &small { restart: unless-stopped, logging: { driver: json-file, options: { max-size: 10m, max-file: "2" } } }
+services:
+  # --- Source ---------------------------------------------------------------
+  postgres:
+    <<: *small
+    image: postgres:18.7
+    environment: { POSTGRES_USER: app, POSTGRES_DB: reservas, POSTGRES_PASSWORD_FILE: /run/secrets/app_password }
+    # max_slot_wal_keep_size: if Debezium stops for too long, the slot is lost before the disk fills up.
+    command: [postgres, -c, wal_level=logical, -c, "max_slot_wal_keep_size=${SLOT_LIMIT:-4GB}", -c, max_wal_size=1GB, -c, shared_buffers=128MB]
+    secrets: [app_password, debezium_password]
+    volumes: ["source-data:/var/lib/postgresql", "./source/schema:/docker-entrypoint-initdb.d:ro"]
+    ports: ["127.0.0.1:55433:5432"]
+    healthcheck: { test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U app -d reservas"], interval: 3s, retries: 40 }
+    mem_limit: 512m
+
+  # --- Events ---------------------------------------------------------------
+  kafka:
+    <<: *small
+    image: apache/kafka:4.4.0
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      # One broker: enough to test recovery, not the loss of a disk. In production, 3 and min.insync 2.
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_RETENTION_HOURS: 168
+      KAFKA_HEAP_OPTS: -Xms384m -Xmx384m
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["kafka-data:/var/lib/kafka/data"]
+    healthcheck: { test: [CMD-SHELL, "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"], interval: 10s, timeout: 10s, retries: 20 }
+    mem_limit: 768m
+
+  connect:
+    <<: *small
+    build: connect/image
+    image: pipeline-connect:1
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: connect
+      CONFIG_STORAGE_TOPIC: connect-configs
+      OFFSET_STORAGE_TOPIC: connect-offsets
+      STATUS_STORAGE_TOPIC: connect-status
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_OFFSET_FLUSH_INTERVAL_MS: 10000
+      # Passwords are read from files, never written in the connector's configuration.
+      CONNECT_CONFIG_PROVIDERS: file
+      CONNECT_CONFIG_PROVIDERS_FILE_CLASS: org.apache.kafka.common.config.provider.FileConfigProvider
+      AWS_REGION: us-east-1
+      HEAP_OPTS: -Xms512m -Xmx1024m
+    volumes: ["./secrets/connect.properties:/secrets/connect.properties:ro"]
+    depends_on: { kafka: { condition: service_healthy }, postgres: { condition: service_healthy }, catalog: { condition: service_healthy } }
+    ports: ["127.0.0.1:8083:8083"]
+    healthcheck: { test: [CMD-SHELL, "curl -fs http://localhost:8083/connectors >/dev/null"], interval: 5s, retries: 40 }
+    mem_limit: 1500m
+
+  # --- Lakehouse --------------------------------------------------------------
+  storage:
+    <<: *small
+    image: chrislusf/seaweedfs:4.59
+    command: [server, -dir=/data, -s3, -s3.config=/run/secrets/s3_config, -ip.bind=0.0.0.0, -ip=storage, -master.volumeSizeLimitMB=1024, -volume.max=40]
+    secrets: [s3_config]
+    volumes: ["lake-data:/data"]
+    healthcheck: { test: [CMD-SHELL, "nc -z 127.0.0.1 8333"], interval: 3s, retries: 40 }
+    mem_limit: 768m
+
+  catalog-db:
+    <<: *small
+    image: postgres:18.7
+    environment: { POSTGRES_USER: catalog, POSTGRES_DB: catalog, POSTGRES_PASSWORD_FILE: /run/secrets/catalog_password }
+    secrets: [catalog_password]
+    volumes: ["catalog-data:/var/lib/postgresql"]
+    healthcheck: { test: [CMD-SHELL, "pg_isready -h 127.0.0.1 -U catalog"], interval: 3s, retries: 40 }
+    mem_limit: 256m
+  catalog-migrate:
+    image: &catalog quay.io/lakekeeper/catalog:v0.15.3
+    command: [migrate]
+    env_file: [secrets/catalog.env]
+    depends_on: { catalog-db: { condition: service_healthy } }
+  catalog:
+    <<: *small
+    image: *catalog
+    command: [serve]
+    env_file: [secrets/catalog.env]
+    depends_on: { catalog-migrate: { condition: service_completed_successfully }, storage: { condition: service_healthy } }
+    ports: ["127.0.0.1:8181:8181"]
+    healthcheck: { test: [CMD, /home/nonroot/lakekeeper, healthcheck], interval: 3s, retries: 40 }
+    mem_limit: 256m
+
+  trino:
+    <<: *small
+    image: trinodb/trino:484
+    volumes: ["./trino/etc:/etc/trino:ro"]
+    env_file: [secrets/trino.env]
+    depends_on: { catalog: { condition: service_healthy } }
+    ports: ["127.0.0.1:8085:8080"]
+    mem_limit: 2g
+
+  # --- Tools --------------------------------------------------------------------
+  tools:
+    build: .
+    image: pipeline-tools:1
+    profiles: [tools]
+    env_file: [secrets/tools.env]
+    volumes: [".:/work"]
+    working_dir: /work
+
+  airflow:
+    <<: *small
+    build: airflow
+    image: pipeline-airflow:1
+    profiles: [full]
+    env_file: [secrets/tools.env]
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__CORE__DAGS_FOLDER: /work/airflow/dags
+      AIRFLOW__CORE__PARALLELISM: 2
+      AIRFLOW__API__WORKERS: 1
+    volumes: [".:/work"]
+    ports: ["127.0.0.1:8088:8080"]
+    mem_limit: 2g
+
+  metabase:
+    <<: *small
+    image: metabase/metabase:v0.66.3
+    profiles: [full]
+    environment: { JAVA_OPTS: -Xmx700m, MB_DB_FILE: /data/metabase.db }
+    volumes: ["metabase-data:/data"]
+    ports: ["127.0.0.1:3001:3000"]
+    mem_limit: 1200m
+
+volumes: { source-data: {}, kafka-data: {}, lake-data: {}, catalog-data: {}, metabase-data: {} }
+secrets:
+  app_password: { file: secrets/app_password }
+  debezium_password: { file: secrets/debezium_password }
+  catalog_password: { file: secrets/catalog_password }
+  s3_config: { file: secrets/s3_config }

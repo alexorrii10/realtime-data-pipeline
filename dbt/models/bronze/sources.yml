@@ -1,0 +1,6 @@
+version: 2
+sources:
+  - name: bronze
+    database: lake
+    schema: bronze
+    tables: [{ name: reservations }, { name: businesses }, { name: resources }, { name: customers }]
