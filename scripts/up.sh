@@ -18,7 +18,14 @@ log "storage and catalog"
 . secrets/trino.env
 docker compose exec -T storage sh -c 'echo "s3.bucket.create -name lake" | weed shell' >/dev/null
 api=http://127.0.0.1:8181/management/v1
-curl -fsS "$api/info" | grep -q '"bootstrapped":true' || curl -fsS -X POST "$api/bootstrap" -H 'content-type: application/json' -d '{"accept-terms-of-use":true}'
+if ! curl -fsS "$api/info" | grep -q '"bootstrapped":true'; then
+  # The catalog asks a person to accept its terms the first time. The script does not do it for you.
+  if [ "${ACCEPT_LAKEKEEPER_TERMS:-}" != yes ]; then
+    log "Lakekeeper needs you to accept its terms of use: https://docs.lakekeeper.io/about/terms-of-use/"
+    log "If you agree, run: ACCEPT_LAKEKEEPER_TERMS=yes make up"; exit 3
+  fi
+  curl -fsS -X POST "$api/bootstrap" -H 'content-type: application/json' -d '{"accept-terms-of-use":true}'
+fi
 curl -fsS "$api/warehouse" | grep -q '"name":"lake"' || curl -fsS -X POST "$api/warehouse" -H 'content-type: application/json' -d '{
   "warehouse-name":"lake","project-id":"00000000-0000-0000-0000-000000000000",
   "storage-profile":{"type":"s3","bucket":"lake","key-prefix":"wh","endpoint":"http://storage:8333","region":"us-east-1","path-style-access":true,"flavor":"s3-compat","sts-enabled":false,"remote-signing-enabled":false},
