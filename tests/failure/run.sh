@@ -99,6 +99,10 @@ case $n in
     src "CHECKPOINT"
     extra="slot: $(src "SELECT wal_status FROM pg_replication_slots WHERE slot_name = 'reservas_slot'"); pg_wal: $(src "SELECT pg_size_pretty(sum(size)) FROM pg_ls_waldir()")"
     t=$SECONDS
+    # The limit goes back to normal BEFORE recovering. Doing it at the end restarted PostgreSQL under a
+    # working Debezium: its task failed after the result was written, and nobody saw it.
+    docker compose up -d --wait postgres 2>/dev/null
+    trap - EXIT
     tests/failure/recover-slot.sh
     recovery=$((SECONDS - t))
     case $extra in *lost*) ;; *) extra="$extra; THE LIMIT DID NOT ACT" ;; esac
@@ -116,3 +120,7 @@ rec=$(tools python quality/reconcile.py || true)
 after=$(count)
 export n title extra recovery drained rec before after
 python3 scripts/result.py | tee "results/raw/$n.json"
+# The test has to leave the pipeline working, not only the numbers right.
+for c in source bronze; do
+  curl -fsS "$CONNECT/$c/status" | python3 quality/connector_ok.py || { log "connector $c is not running after the test"; exit 1; }
+done

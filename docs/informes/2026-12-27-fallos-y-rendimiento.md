@@ -21,9 +21,23 @@ Las cifras del README son de la versión corregida. Esto es lo que pasó antes:
 - **Debezium 3.8 y el conector de Iceberg 1.12 no son compatibles.** Kafka 4.4 movió una clase interna que el conector necesita. Se usa Debezium 3.7.1.
 - **Faltaba `iceberg-aws`.** El paquete `iceberg-aws-bundle` solo trae las bibliotecas de Amazon.
 - **Trino murió al actualizar 1 millón de filas.** El contenedor tenía 2 GB, y Trino usa bastante memoria que Java no cuenta. Con 3 GB termina. Durante la caída, el panel siguió enseñando los últimos datos correctos: `gold` no se toca hasta el final.
-
-- **Kafka Connect murió por memoria durante la prueba 8**, mientras copiaba más de un millón de filas con un límite de 1,5 GB. Docker lo volvió a arrancar, siguió donde estaba y la conciliación dio 0. No estaba previsto, y es la mejor prueba de las ocho. Ahora tiene 1,9 GB.
+- **Kafka Connect murió por memoria durante la prueba 8**, mientras copiaba más de un millón de filas con un límite de 1,5 GB. Docker lo volvió a arrancar, siguió donde estaba y la conciliación dio 0. No estaba previsto. Ahora tiene 1,9 GB.
 - **Metabase también se quedó sin memoria** la primera vez, a mitad de crear su base de datos interna, y esta quedó bloqueada. Con 1,8 GB arranca en unos dos minutos.
+
+## El fallo que nadie vio durante 40 minutos
+
+Al grabar el vídeo, el lago dejó de recibir cambios. La causa venía de antes:
+
+1. La prueba 8 terminó a las 21:34:24 con 0 diferencias.
+2. Dos segundos después, su limpieza reinició PostgreSQL para devolver el límite a su valor. La ranura se había perdido otra vez, y la tarea de Debezium quedó en `FAILED`.
+3. Kafka Connect seguía respondiendo, así que Docker lo daba por sano. **La conciliación también daba 0**, porque en ese rato nadie escribió en el origen.
+
+Qué se cambió:
+
+- El control de salud de Connect mira el estado de las tareas, no solo si responde. Probado con la avería delante: la detecta.
+- La prueba 8 devuelve el límite a su valor antes de recuperar, y todas las pruebas terminan comprobando que los conectores siguen en marcha. **La prueba 8 no se ha repetido entera con este cambio.**
+
+**Lección:** «0 diferencias» solo significa algo si están entrando datos.
 
 ## Cuello de botella
 

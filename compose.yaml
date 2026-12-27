@@ -61,7 +61,8 @@ services:
     volumes: ["./secrets/connect.properties:/secrets/connect.properties:ro"]
     depends_on: { kafka: { condition: service_healthy }, postgres: { condition: service_healthy }, catalog: { condition: service_healthy } }
     ports: ["127.0.0.1:8083:8083"]
-    healthcheck: { test: [CMD-SHELL, "curl -fs http://localhost:8083/connectors >/dev/null"], interval: 5s, retries: 40 }
+    # Answering is not enough: a task can stay FAILED for an hour while the API returns 200.
+    healthcheck: { test: [CMD-SHELL, "curl -fs 'http://localhost:8083/connectors?expand=status' -o /tmp/status && ! grep -q '\"FAILED\"' /tmp/status"], interval: 5s, retries: 40 }
     mem_limit: 1900m # with 1.5 GB it was killed during the copy after failure 8; it recovered on its own
 
   # --- Lakehouse --------------------------------------------------------------

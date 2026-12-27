@@ -100,4 +100,4 @@ In Spanish: [reading the log instead of polling](docs/decisiones/0001-captura-de
 - **A renamed column stops the updates** until someone decides. That is on purpose: old and correct is better than new and wrong.
 - Gold is replaced table by table: for a couple of seconds, one table can be newer than another.
 - **8 GB is not enough for everything at once.** On this laptop, Airflow and the dashboard were tested one at a time.
-- Each failure was run once with the final version of the tests.
+- Each failure was run once. Failure 8 has not been repeated since [its clean-up was fixed](docs/informes/2026-12-27-fallos-y-rendimiento.md): it left Debezium stopped after giving a correct result.
