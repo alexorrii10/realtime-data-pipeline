@@ -22,6 +22,9 @@ Las cifras del README son de la versión corregida. Esto es lo que pasó antes:
 - **Faltaba `iceberg-aws`.** El paquete `iceberg-aws-bundle` solo trae las bibliotecas de Amazon.
 - **Trino murió al actualizar 1 millón de filas.** El contenedor tenía 2 GB, y Trino usa bastante memoria que Java no cuenta. Con 3 GB termina. Durante la caída, el panel siguió enseñando los últimos datos correctos: `gold` no se toca hasta el final.
 
+- **Kafka Connect murió por memoria durante la prueba 8**, mientras copiaba más de un millón de filas con un límite de 1,5 GB. Docker lo volvió a arrancar, siguió donde estaba y la conciliación dio 0. No estaba previsto, y es la mejor prueba de las ocho. Ahora tiene 1,9 GB.
+- **Metabase también se quedó sin memoria** la primera vez, a mitad de crear su base de datos interna, y esta quedó bloqueada. Con 1,8 GB arranca en unos dos minutos.
+
 ## Cuello de botella
 
 A 200 cambios por segundo, **el retraso no viene del volumen, sino de la espera entre guardados**: 15 s por diseño, y hasta 30 s más cuando un trabajador no contesta a tiempo. Con la mitad de los cambios a menos de 9 s, el resto espera al siguiente guardado.

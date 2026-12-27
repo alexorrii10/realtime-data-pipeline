@@ -63,14 +63,16 @@ You need Docker with **8 GB** and Python 3.
 ACCEPT_LAKEKEEPER_TERMS=yes make up   # read the terms of the catalog first; about 3 minutes plus downloads
 make seed                             # 100,000 reservations; ROWS=1000000 for a million
 make fail N=1                         # kills Kafka Connect during the load, and reconciles
-make full && make dashboard           # Airflow on :8088 and the dashboard on :3001 (still being tested)
+make full && make dashboard           # Airflow on :8088 and the dashboard on :3001; needs 12 GB
 ```
 
 `make down` stops everything and keeps the data. To delete the data too: `docker compose --profile full --profile tools down -v`.
 
 ## The four questions
 
-The [dashboard](scripts/metabase.py) answers which hours are full, how much is cancelled, whether customers come back, and how old the data is. The [data dictionary](docs/diccionario-datos.md) explains each column (in Spanish).
+![Dashboard with the four questions](docs/img/dashboard.jpg)
+
+The dashboard is [created from code](scripts/metabase.py): which hours are full, how much is cancelled, whether customers come back, and how old the data is. The [data dictionary](docs/diccionario-datos.md) explains each column (in Spanish).
 
 ## What it would cost
 
@@ -97,4 +99,5 @@ In Spanish: [reading the log instead of polling](docs/decisiones/0001-captura-de
 - **Deletes during a lost slot.** If PostgreSQL discards the log (failure 8), rows deleted meanwhile are not in the new copy and stay alive in Silver. The reconciliation finds them; removing them is manual.
 - **A renamed column stops the updates** until someone decides. That is on purpose: old and correct is better than new and wrong.
 - Gold is replaced table by table: for a couple of seconds, one table can be newer than another.
+- **8 GB is not enough for everything at once.** On this laptop, Airflow and the dashboard were tested one at a time.
 - Each failure was run once with the final version of the tests.
