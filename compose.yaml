@@ -106,7 +106,7 @@ services:
     ports: ["127.0.0.1:8085:8080"]
     # The check that comes with the image gives up before Trino finishes starting on a slow computer.
     healthcheck: { test: [CMD, /usr/lib/trino/bin/health-check], interval: 5s, timeout: 5s, retries: 60 }
-    mem_limit: 2g
+    mem_limit: 3g # 1.6 GB for Java and the rest for what Java does not count. With 2 GB it was killed when updating 1M rows.
 
   # --- Tools --------------------------------------------------------------------
   tools:
