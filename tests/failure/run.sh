@@ -88,11 +88,12 @@ case $n in
     ;;
   8)
     title="Debezium stopped while the source writes more than the limit"
-    # The limit is lowered to 64 MB so that a laptop can exceed it in seconds.
-    src "ALTER SYSTEM SET max_slot_wal_keep_size = '64MB'"
-    src "SELECT pg_reload_conf()" >/dev/null
+    # The limit is lowered to 64 MB so that a laptop can exceed it in seconds. It is set when PostgreSQL
+    # starts, and that wins over ALTER SYSTEM, so the source is restarted. It goes back to normal at the end.
     curl -fsS -X PUT "$CONNECT/source/stop"
     sleep 5
+    trap 'docker compose up -d --wait postgres 2>/dev/null' EXIT
+    SLOT_LIMIT=64MB docker compose up -d --wait postgres 2>/dev/null
     src "UPDATE reservations SET updated_at = clock_timestamp() WHERE id <= 150000"
     for _ in 1 2 3 4 5 6; do src "SELECT pg_switch_wal()" >/dev/null; done
     src "CHECKPOINT"
@@ -100,8 +101,7 @@ case $n in
     t=$SECONDS
     tests/failure/recover-slot.sh
     recovery=$((SECONDS - t))
-    src "ALTER SYSTEM RESET max_slot_wal_keep_size"
-    src "SELECT pg_reload_conf()" >/dev/null
+    case $extra in *lost*) ;; *) extra="$extra; THE LIMIT DID NOT ACT" ;; esac
     ;;
 esac
 
