@@ -28,15 +28,8 @@ def dimensions(rng):
     # Few big businesses and many small ones.
     weights = [1 / (i + 1) ** 0.6 for i in range(BUSINESSES)]
     businesses = [(i + 1, f"Business {i + 1}", rng.choice(names), rng.choice(CITIES)) for i in range(BUSINESSES)]
-    resources = [
-        (b * RESOURCES + r + 1, b + 1, f"Resource {r + 1}", rng.choice([30, 45, 60]))
-        for b in range(BUSINESSES)
-        for r in range(RESOURCES)
-    ]
-    customers = [
-        (i + 1, rng.choices(["regular", "occasional", "new"], [2, 5, 3])[0], EPOCH - timedelta(days=rng.randrange(700)))
-        for i in range(CUSTOMERS)
-    ]
+    resources = [(b * RESOURCES + r + 1, b + 1, f"Resource {r + 1}", rng.choice([30, 45, 60])) for b in range(BUSINESSES) for r in range(RESOURCES)]
+    customers = [(i + 1, rng.choices(["regular", "occasional", "new"], [2, 5, 3])[0], EPOCH - timedelta(days=rng.randrange(700))) for i in range(CUSTOMERS)]
     return businesses, resources, customers, weights
 
 

@@ -10,12 +10,13 @@ from datetime import datetime, timedelta
 from airflow.providers.standard.operators.bash import BashOperator
 from airflow.sdk import DAG, Param
 
+log = logging.getLogger(__name__)
 BIN = "/home/airflow/dbt/bin"
 
 
 def warn(context):
     # Here you would call Slack or email. Locally it is enough to leave it in the log.
-    logging.error("PIPELINE FAILED task=%s run=%s", context["task_instance"].task_id, context["run_id"])
+    log.error("PIPELINE FAILED task=%s run=%s", context["task_instance"].task_id, context["run_id"])
 
 
 with DAG(
