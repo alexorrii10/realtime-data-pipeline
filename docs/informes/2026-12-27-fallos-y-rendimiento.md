@@ -10,7 +10,7 @@ Las cifras del README son de la versión corregida. Esto es lo que pasó antes:
 
 | Prueba | Qué se vio | Causa | Qué se cambió |
 |---|---|---|---|
-| 2. Kafka parado 10 min | **1.051 diferencias** | No faltaba nada en Bronze: la prueba comparó antes de tiempo. Kafka dice «0 pendientes» en cuanto se leen los eventos, no cuando el lote se guarda en la tabla | La espera compara la última posición de cada partición en Kafka y en Bronze |
+| 2. Kafka parado 10 min | **1.051 diferencias o más** (ver abajo) | No faltaba nada en Bronze: la prueba comparó antes de tiempo. Kafka dice «0 pendientes» en cuanto se leen los eventos, no cuando el lote se guarda en la tabla | La espera compara la última posición de cada partición en Kafka y en Bronze |
 | 6. Renombrar una columna | **No se detectó** | Ninguna prueba exigía que hubiera precio. Se habrían publicado precios vacíos | `not_null` en todas las columnas obligatorias. Al repetir: 298 precios vacíos detectados y nada publicado |
 | 8. Límite del registro | 0 diferencias, pero **el límite no llegó a actuar** | El valor con el que arranca PostgreSQL manda sobre `ALTER SYSTEM` | La prueba reinicia el origen con el límite bajo, y avisa si la ranura no se pierde |
 
@@ -38,6 +38,15 @@ Qué se cambió:
 - La prueba 8 devuelve el límite a su valor antes de recuperar, y todas las pruebas terminan comprobando que los conectores siguen en marcha. **La prueba 8 no se ha repetido entera con este cambio.**
 
 **Lección:** «0 diferencias» solo significa algo si están entrando datos.
+
+## Dos fallos en la propia conciliación
+
+Se vieron al repetir Airflow con datos entrando: había más de 3.400 filas nuevas y solo contaba 277 diferencias.
+
+- **Contaba de menos.** Solo miraba los primeros 50 grupos que no cuadraban. Un 0 seguía siendo un 0, pero cualquier otro número era un mínimo.
+- **Una fila repetida en Silver daba 0 diferencias.** Ninguno de los 8 resultados se ve afectado: el número de filas coincide en todos y dbt exige que `id` sea único.
+
+`quality/tamper_check.sh` cambia una fila y repite otra, y exige que salgan las dos. Con la versión corregida, Airflow no se ha vuelto a ejecutar: pasó de 277 o más a 0, con el mismo número de filas en los dos lados.
 
 ## Cuello de botella
 

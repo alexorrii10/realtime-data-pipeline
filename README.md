@@ -2,6 +2,10 @@
 
 Every change in a PostgreSQL database reaches analytical tables in about a minute, and **a reconciliation proves, row by row, that both sides match**: after crashes, repeated events and schema changes. The data is synthetic.
 
+[![Demo video](docs/img/demo.png)](docs/demo.mp4)
+
+*Video (1 min 17 s, in Spanish): Kafka Connect is killed in the middle of the load; it recovers and the reconciliation ends at 0. Long waits are shortened; the clock in the corner is the real one.*
+
 ```mermaid
 flowchart LR
   gen[Reservation generator] --> pg[(PostgreSQL)]
@@ -37,7 +41,7 @@ Each test starts from about a million reservations, breaks something, recovers, 
 | 8. Debezium stopped while the source writes more than the limit (slot: lost; pg_wal: 240 MB) | 1,125,960 | 177 s | 313 s | **0** |
 <!-- /RESULTS -->
 
-The reconciliation is tested too: [changing one price by hand](quality/tamper_check.sh) among a million rows gives 1 difference, and it names the row.
+The reconciliation is tested too: [a script](quality/tamper_check.sh) changes one row and repeats another, and both have to be reported by name.
 
 "Caught up in" includes the 15 s between commits and the polling of the test itself.
 

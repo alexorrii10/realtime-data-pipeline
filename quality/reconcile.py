@@ -8,6 +8,7 @@ import json
 import os
 import sys
 import time
+from collections import Counter
 
 import psycopg
 import trino
@@ -50,12 +51,14 @@ def main():
         wrong = [b for b in source.keys() | target.keys() if source.get(b) != target.get(b)]
         ids = []
         if wrong:
-            some = ",".join(map(str, wrong[:50]))
-            left = dict(pg.execute(f"SELECT id, {pg_hash(columns)} FROM {table} WHERE mod(id, {BUCKETS}) IN ({some})").fetchall())
+            some = ",".join(map(str, wrong))
+            left = Counter(pg.execute(f"SELECT id, {pg_hash(columns)} FROM {table} WHERE mod(id, {BUCKETS}) IN ({some})").fetchall())
             lake.execute(f"SELECT id, {trino_hash(columns)} FROM silver_{table} WHERE NOT is_deleted AND mod(id, {BUCKETS}) IN ({some})")
-            right = dict(map(tuple, lake.fetchall()))
-            ids = sorted(k for k in left.keys() | right.keys() if left.get(k) != right.get(k))
+            right = Counter(map(tuple, lake.fetchall()))
+            # Counter and not dict: a row that is twice in Silver is a difference too.
+            ids = sorted({row[0] for row in (left - right) + (right - left)})
         rows = sum(v[0] for v in source.values())
+        assert not wrong or ids, f"{table}: the groups do not match, but no row explains it"
         total += len(ids)
         report[table] = {"source": rows, "silver": sum(v[0] for v in target.values()), "differences": len(ids), "examples": ids[:5]}
     print(json.dumps({"differences": total, "seconds": round(time.monotonic() - started, 1), "tables": report}))
