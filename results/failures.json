@@ -1,0 +1,122 @@
+[
+ {
+  "n": 1,
+  "title": "Kill Kafka Connect in the middle of the load",
+  "bronze_events": 16219,
+  "recovery_s": 76,
+  "drain_s": 145,
+  "differences": 0,
+  "rows": {
+   "source": 1020189,
+   "silver": 1020189,
+   "differences": 0,
+   "examples": []
+  },
+  "note": ""
+ },
+ {
+  "n": 2,
+  "title": "Stop Kafka for 600 s",
+  "bronze_events": 62899,
+  "recovery_s": 637,
+  "drain_s": 442,
+  "differences": 0,
+  "rows": {
+   "source": 1098452,
+   "silver": 1098452,
+   "differences": 0,
+   "examples": []
+  },
+  "note": "rows written at the source while Kafka was down: 58727"
+ },
+ {
+  "n": 3,
+  "title": "Process 100,000 events again",
+  "bronze_events": 102000,
+  "recovery_s": null,
+  "drain_s": 134,
+  "differences": 0,
+  "rows": {
+   "source": 1020189,
+   "silver": 1020189,
+   "differences": 0,
+   "examples": []
+  },
+  "note": ""
+ },
+ {
+  "n": 4,
+  "title": "Events that arrive 24 hours late",
+  "bronze_events": 500,
+  "recovery_s": null,
+  "drain_s": 122,
+  "differences": 0,
+  "rows": {
+   "source": 1020689,
+   "silver": 1020689,
+   "differences": 0,
+   "examples": []
+  },
+  "note": "500 rows dated yesterday"
+ },
+ {
+  "n": 5,
+  "title": "Add a column at the source",
+  "bronze_events": 11881,
+  "recovery_s": null,
+  "drain_s": 105,
+  "differences": 0,
+  "rows": {
+   "source": 1027307,
+   "silver": 1027307,
+   "differences": 0,
+   "examples": []
+  },
+  "note": ""
+ },
+ {
+  "n": 6,
+  "title": "Rename a column at the source",
+  "bronze_events": 596,
+  "recovery_s": null,
+  "drain_s": 133,
+  "differences": 0,
+  "rows": {
+   "source": 1062962,
+   "silver": 1062962,
+   "differences": 0,
+   "examples": []
+  },
+  "note": "detected, nothing published"
+ },
+ {
+  "n": 7,
+  "title": "Rebuild Silver and Gold from Bronze",
+  "bronze_events": 0,
+  "recovery_s": 53,
+  "drain_s": 56,
+  "differences": 0,
+  "rows": {
+   "source": 1027307,
+   "silver": 1027307,
+   "differences": 0,
+   "examples": []
+  },
+  "note": ""
+ },
+ {
+  "n": 8,
+  "title": "Debezium stopped while the source writes more than the limit",
+  "bronze_events": 1125960,
+  "recovery_s": 177,
+  "drain_s": 313,
+  "differences": 0,
+  "rows": {
+   "source": 1098452,
+   "silver": 1098452,
+   "differences": 0,
+   "examples": []
+  },
+  "note": "slot: lost; pg_wal: 240 MB"
+ }
+]

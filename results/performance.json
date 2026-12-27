@@ -1,0 +1,63 @@
+{
+ "initial_load_1m": {
+  "changes": 1000000,
+  "delay_p50_s": 103.3,
+  "delay_p95_s": 242.2,
+  "delay_max_s": 242.2,
+  "written_in_s": 0.0,
+  "changes_per_s_to_bronze": 4129,
+  "bronze": {
+   "rows": 1000000,
+   "files": 12,
+   "mb": 30.1
+  },
+  "silver": {
+   "rows": 1000000,
+   "files": 2,
+   "mb": 27.4
+  },
+  "gold": {
+   "rows": 1000000,
+   "files": 2,
+   "mb": 21.8
+  }
+ },
+ "stream_200_per_second": {
+  "changes": 23311,
+  "delay_p50_s": 9.3,
+  "delay_p95_s": 56.3,
+  "delay_max_s": 100.1,
+  "written_in_s": 119.1,
+  "changes_per_s_to_bronze": 109,
+  "bronze": {
+   "rows": 1023311,
+   "files": 32,
+   "mb": 31.2
+  },
+  "silver": {
+   "rows": 1000000,
+   "files": 2,
+   "mb": 27.4
+  },
+  "gold": {
+   "rows": 1000000,
+   "files": 2,
+   "mb": 21.8
+  }
+ },
+ "compaction": {
+  "before": {
+   "files": 103,
+   "mb": 72.7,
+   "rows": 2344138,
+   "query_s": 0.93
+  },
+  "compaction_s": 11.6,
+  "after": {
+   "files": 1,
+   "mb": 63.9,
+   "rows": 2344138,
+   "query_s": 0.24
+  }
+ }
+}

@@ -1,0 +1,37 @@
+# Informe: fallos y rendimiento
+
+- **Fecha:** 27 de diciembre de 2026
+- **Entorno:** portátil de 2017 con 2 núcleos; 8 GB para la máquina virtual. Todo en el mismo equipo.
+- **Resultado:** 0 diferencias tras los 8 fallos, con algo más de 1 millón de reservas.
+
+## Tres pruebas que salieron mal, y por qué
+
+Las cifras del README son de la versión corregida. Esto es lo que pasó antes:
+
+| Prueba | Qué se vio | Causa | Qué se cambió |
+|---|---|---|---|
+| 2. Kafka parado 10 min | **1.051 diferencias** | No faltaba nada en Bronze: la prueba comparó antes de tiempo. Kafka dice «0 pendientes» en cuanto se leen los eventos, no cuando el lote se guarda en la tabla | La espera compara la última posición de cada partición en Kafka y en Bronze |
+| 6. Renombrar una columna | **No se detectó** | Ninguna prueba exigía que hubiera precio. Se habrían publicado precios vacíos | `not_null` en todas las columnas obligatorias. Al repetir: 298 precios vacíos detectados y nada publicado |
+| 8. Límite del registro | 0 diferencias, pero **el límite no llegó a actuar** | El valor con el que arranca PostgreSQL manda sobre `ALTER SYSTEM` | La prueba reinicia el origen con el límite bajo, y avisa si la ranura no se pierde |
+
+**La 6 era un fallo de verdad del pipeline.** Las otras dos eran fallos de las pruebas, que son igual de peligrosos: una acusaba sin motivo y la otra aprobaba sin comprobar nada.
+
+## Lo que falló al arrancar por primera vez
+
+- **Debezium 3.8 y el conector de Iceberg 1.12 no son compatibles.** Kafka 4.4 movió una clase interna que el conector necesita. Se usa Debezium 3.7.1.
+- **Faltaba `iceberg-aws`.** El paquete `iceberg-aws-bundle` solo trae las bibliotecas de Amazon.
+- **Trino murió al actualizar 1 millón de filas.** El contenedor tenía 2 GB, y Trino usa bastante memoria que Java no cuenta. Con 3 GB termina. Durante la caída, el panel siguió enseñando los últimos datos correctos: `gold` no se toca hasta el final.
+
+## Cuello de botella
+
+A 200 cambios por segundo, **el retraso no viene del volumen, sino de la espera entre guardados**: 15 s por diseño, y hasta 30 s más cuando un trabajador no contesta a tiempo. Con la mitad de los cambios a menos de 9 s, el resto espera al siguiente guardado.
+
+Tras los 10 minutos sin Kafka hubo que recuperar unos 60.000 cambios. Tardó 442 s en ponerse al día, y en ese tiempo varios guardados agotaron su plazo.
+
+Guardar más a menudo bajaría el retraso, pero crearía más archivos pequeños. Unir 103 archivos en uno tardó 12 s con las cuatro tablas, y la misma consulta pasó de 0,93 a 0,24 s.
+
+## Qué no se ha comprobado
+
+- **10 millones de eventos.** Se ha llegado a 1 millón de filas y 2,3 millones de eventos en Bronze.
+- **El retraso hasta Gold de extremo a extremo.** Es una suma de partes, no una medida.
+- **Repeticiones.** Una ejecución por fallo con la versión final.
