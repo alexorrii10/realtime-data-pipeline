@@ -4,7 +4,7 @@
 tools python source/generator/generator.py seed --rows "${ROWS:-100000}"
 log "starting connectors"
 connector source
-connector bronze
+connector sink
 for _ in $(seq 60); do
   [ "$(src "SELECT count(*) FROM pg_replication_slots WHERE active")" = 1 ] && break
   sleep 2
