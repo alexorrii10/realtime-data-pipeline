@@ -6,6 +6,14 @@ models:
       - { name: id, data_tests: [unique, not_null] }
       - { name: status, data_tests: [{ accepted_values: { arguments: { values: [confirmed, cancelled, completed] } } }] }
       - { name: lsn, data_tests: [not_null] }
+      # These columns are mandatory at the source. If one is renamed there, it arrives empty, and this is what notices.
+      - { name: business_id, data_tests: [not_null] }
+      - { name: resource_id, data_tests: [not_null] }
+      - { name: customer_id, data_tests: [not_null] }
+      - { name: starts_at, data_tests: [not_null] }
+      - { name: ends_at, data_tests: [not_null] }
+      - { name: price_cents, data_tests: [not_null] }
+      - { name: created_at, data_tests: [not_null] }
   - { name: silver_businesses, columns: [{ name: id, data_tests: [unique, not_null] }] }
   - { name: silver_resources, columns: [{ name: id, data_tests: [unique, not_null] }] }
   - { name: silver_customers, columns: [{ name: id, data_tests: [unique, not_null] }] }
