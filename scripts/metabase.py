@@ -67,11 +67,14 @@ CARDS = [
         "select cast(month as date) as month, round(100e0 * sum(cancelled) / sum(reservations), 1) as cancelled_pct from gold.mart_cancellations group by 1 order by 1",
     ),
     (
-        "3. Do customers come back within 30 days?",
+        "3. Do customers come back within 30 and 90 days?",
         "line",
-        ["cohort"],
-        ["returned_pct"],
-        "select cast(cohort as date) as cohort, round(100 * returned_30d, 1) as returned_pct from gold.mart_retention where complete order by 1",
+        ["month"],
+        ["within_30_days_pct", "within_90_days_pct"],
+        (
+            "select cast(month as date) as month, round(100 * returned_30d, 1) as within_30_days_pct, "
+            "case when complete_90d then round(100 * returned_90d, 1) end as within_90_days_pct from gold.mart_retention where complete_30d order by 1"
+        ),
     ),
     (
         "4. How old is this data, in minutes?",
@@ -92,7 +95,8 @@ for i, (name, display, dimensions, metrics, sql) in enumerate(CARDS):
         {
             "name": name,
             "display": display,
-            "visualization_settings": {"graph.dimensions": dimensions, "graph.metrics": metrics},
+            # One axis for every line: with two, 52 % and 82 % looked the same.
+            "visualization_settings": {"graph.dimensions": dimensions, "graph.metrics": metrics, "graph.y_axis.auto_split": False},
             "dataset_query": {"type": "native", "database": lake["id"], "native": {"query": sql}},
         },
     )

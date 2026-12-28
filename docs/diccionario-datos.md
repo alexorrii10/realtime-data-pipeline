@@ -63,7 +63,15 @@ Tablas del esquema `gold`. Todas se construyen desde Silver, salvo `dim_business
 
 ## mart_retention
 
-- **Qué representa una fila:** los clientes cuya primera visita fue en ese mes: `cohort`, `customers`, `returned_30d`, `returned_90d` y `complete`.
+- **Qué representa una fila:** los clientes con alguna visita en ese mes. Se mira si vuelven después de su primera visita del mes.
+- **No agrupa por primera visita de la historia:** casi todos los clientes aparecen en las primeras semanas, y los meses siguientes se quedaban con uno o dos.
+
+| Columna | Tipo | Significado | Puede ser nula |
+|---|---|---|---|
+| month | date | Mes de la visita | No |
+| customers | bigint | Clientes con alguna visita ese mes | No |
+| returned_30d, returned_90d | double | Parte que vuelve en 30 o 90 días | No |
+| complete_30d, complete_90d | boolean | Si ya ha pasado el plazo entero para todos. Si es falso, la cifra sale más baja de lo real | No |
 
 ## mart_freshness
 
@@ -75,4 +83,4 @@ Tablas del esquema `gold`. Todas se construyen desde Silver, salvo `dim_business
 |---|---|---|
 | Ocupación | Minutos reservados entre 60 minutos por recurso | Canceladas. Puede pasar de 1: el origen sintético permite solapes |
 | Tasa de cancelación | Canceladas entre todas las reservas | Las borradas en el origen |
-| Clientes que repiten | Los que vuelven en 30 o 90 días tras la primera visita, entre todos los del mes | Canceladas. Con `complete = false`, el mes aún no ha tenido 90 días |
+| Clientes que repiten | Los que vuelven en 30 o 90 días tras su primera visita del mes, entre todos los que vinieron ese mes | Canceladas y reservas futuras |
