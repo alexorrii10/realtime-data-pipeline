@@ -46,18 +46,18 @@
  },
  {
   "n": 4,
-  "title": "Events that arrive 24 hours late",
-  "bronze_events": 500,
+  "title": "1,000 events that arrive 24 hours late, after newer ones",
+  "bronze_events": 1501,
   "recovery_s": null,
-  "drain_s": 122,
+  "drain_s": 21,
   "differences": 0,
   "rows": {
-   "source": 1020689,
-   "silver": 1020689,
+   "source": 115566,
+   "silver": 115566,
    "differences": 0,
    "examples": []
   },
-  "note": "500 rows dated yesterday"
+  "note": "500 differences before they arrived; 1000 arrived late; 500 new ones placed on their day, 500 newer prices kept"
  },
  {
   "n": 5,
