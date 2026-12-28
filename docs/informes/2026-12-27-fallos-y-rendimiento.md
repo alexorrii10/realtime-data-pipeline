@@ -2,7 +2,7 @@
 
 - **Fecha:** 27 de diciembre de 2026
 - **Entorno:** portátil de 2017 con 2 núcleos; 8 GB para la máquina virtual. Todo en el mismo equipo.
-- **Resultado:** 0 diferencias tras los 8 fallos, con algo más de 1 millón de reservas.
+- **Resultado:** 0 diferencias tras los 8 fallos, con algo más de 1 millón de reservas. La prueba 4 se rehízo el 28 de diciembre con unas 115.000.
 
 ## Tres pruebas que salieron mal, y por qué
 
@@ -48,6 +48,30 @@ Se vieron al repetir Airflow con datos entrando: había más de 3.400 filas nuev
 
 `quality/tamper_check.sh` cambia una fila y repite otra, y exige que salgan las dos. Con la versión corregida, Airflow no se ha vuelto a ejecutar: pasó de 277 o más a 0, con el mismo número de filas en los dos lados.
 
+## Lo que encontró una revisión externa
+
+El 28 de diciembre alguien leyó el proyecto sin ejecutarlo y señaló tres cosas. Las tres eran ciertas:
+
+- **«Tablas analíticas en un minuto» era falso.** Un minuto es hasta Bronze. Lo que lee el panel está en Gold, y ese retraso solo estaba estimado. Medido durante 35 minutos: la mitad de los cambios tarda menos de 5 min 11 s y el 95 %, menos de 9 min 58 s. La prueba duraba 42, pero el portátil se durmió al cerrar la tapa y se descartó todo lo posterior. Casi todo es esperar al siguiente turno de Airflow.
+- **La prueba 4 no probaba eventos tardíos.** Insertaba filas con fecha de ayer, pero sus eventos llegaban a su hora. Ahora retiene 1.000 cambios, deja pasar otros más nuevos de las mismas filas y entrega los viejos al final. La marca de hace 24 h se pone a mano; el orden de llegada es real.
+- **La gráfica de clientes que vuelven acababa en el 100 %.** Agrupaba por primera visita, y casi todos los clientes aparecen en las primeras semanas: los meses siguientes tenían uno o dos, o ninguno. Ahora mira a quienes vienen cada mes, más de 5.000.
+
+Para saber si la prueba 4 sirve, se ejecutó también **sin la línea que protege el estado nuevo** (`n.lsn > t.lsn`): de 500 precios nuevos se conservaron 0. Con la línea, 500.
+
+### Y un fallo que apareció al repetirla
+
+**Si Kafka Connect se reiniciaba sin tráfico, no volvía a escribir en Bronze.** Todo salía en marcha, y cada 30 s guardaba «0 tablas».
+
+El conector de Iceberg solo atiende a su coordinador cuando Connect lo despierta. Sin eventos, eso ocurre cada 60 s, y para entrar en su grupo tiene 45. Lo expulsaban siempre. Las pruebas no lo vieron porque reiniciaban con datos entrando.
+
+Con `OFFSET_FLUSH_INTERVAL_MS=5000` entra y escribe a los 24 s de estar en marcha. Se ha comprobado una vez. **El nuevo control de salud no habría visto este fallo**: ninguna tarea estaba en `FAILED`. Lo que lo delata es la edad de los datos.
+
+### Las tareas caídas no se levantaban solas
+
+Aquel cierre de tapa dejó otro hallazgo. Al despertar, el conector había perdido su sesión con Kafka y sus tareas quedaron en `FAILED`. El control de salud nuevo lo vio, pero Kafka Connect nunca reinicia una tarea caída.
+
+Ahora lo hace el propio control (`scripts/connect-health.sh`): reinicia solo las caídas y sigue marcando el fallo hasta que funcionan. Probado con esa avería: en marcha a los 20 s.
+
 ## Cuello de botella
 
 A 200 cambios por segundo, **el retraso no viene del volumen, sino de la espera entre guardados**: 15 s por diseño, y hasta 30 s más cuando un trabajador no contesta a tiempo. Con la mitad de los cambios a menos de 9 s, el resto espera al siguiente guardado.
@@ -59,5 +83,6 @@ Guardar más a menudo bajaría el retraso, pero crearía más archivos pequeños
 ## Qué no se ha comprobado
 
 - **10 millones de eventos.** Se ha llegado a 1 millón de filas y 2,3 millones de eventos en Bronze.
-- **El retraso hasta Gold de extremo a extremo.** Es una suma de partes, no una medida.
+- **El retraso hasta Gold con 1 millón de filas.** Se ha medido con unas 100.000, una vez.
+- **Una alerta por datos viejos.** No existe, y habría avisado de los dos fallos silenciosos.
 - **Repeticiones.** Una ejecución por fallo con la versión final.

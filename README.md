@@ -1,6 +1,6 @@
 # Realtime data pipeline
 
-Every change in a PostgreSQL database reaches analytical tables in about a minute, and **a reconciliation proves, row by row, that both sides match**: after crashes, repeated events and schema changes. The data is synthetic.
+Changes in a PostgreSQL database reach the lake in seconds and **the tables behind the dashboard in about 5 minutes, 95 % of them in under 10** (they are rebuilt every 10). **A reconciliation proves, row by row, that both sides match**: after crashes, repeated events and schema changes. The data is synthetic.
 
 [![Demo video](docs/img/demo.png)](docs/demo.mp4)
 
@@ -26,7 +26,7 @@ The idea that holds it together: **events may arrive twice, and it does not matt
 
 ### Eight failures, zero differences
 
-Each test starts from about a million reservations, breaks something, recovers, waits, and compares every row with the source.
+Each test starts from about a million reservations (115,000 in number 4, which was rewritten later), breaks something, recovers, waits, and compares every row with the source.
 
 <!-- RESULTS -->
 | Failure | New events | Back in service | Caught up in | Differences |
@@ -34,7 +34,7 @@ Each test starts from about a million reservations, breaks something, recovers, 
 | 1. Kill Kafka Connect in the middle of the load | 16,219 | 76 s | 145 s | **0** |
 | 2. Stop Kafka for 600 s (rows written at the source while Kafka was down: 58727) | 62,899 | 637 s | 442 s | **0** |
 | 3. Process 100,000 events again | 102,000 | — | 134 s | **0** |
-| 4. Events that arrive 24 hours late (500 rows dated yesterday) | 500 | — | 122 s | **0** |
+| 4. 1,000 events that arrive 24 hours late, after newer ones (500 differences before they arrived; 1000 arrived late; 500 new ones placed on their day, 500 newer prices kept) | 1,501 | — | 21 s | **0** |
 | 5. Add a column at the source | 11,881 | — | 105 s | **0** |
 | 6. Rename a column at the source (detected, nothing published) | 596 | — | 133 s | **0** |
 | 7. Rebuild Silver and Gold from Bronze | 0 | 53 s | 56 s | **0** |
@@ -52,7 +52,8 @@ The reconciliation is tested too: [a script](quality/tamper_check.sh) changes on
 | Delay to Bronze, 200 changes per second | p95 under 2 min | **p50 9 s, p95 56 s** (23,311 changes) |
 | Initial load of 1,000,000 rows, to Bronze | — | 242 s, about 4,100 per second |
 | Update Silver and Gold with 24,000 changes, tests included | — | 115 s |
-| Delay to Gold | p95 under 15 min | about 13 min, **estimated**: 56 s + up to 10 min of schedule + 115 s |
+| **Delay to Gold, what the dashboard reads**, 100 changes per second for 35 min, Airflow every 10 min | p95 under 15 min | **p50 5 min 11 s, p95 9 min 58 s**, worst 10 min 38 s (160,149 changes, 4 publications, a database of 100,000 rows at the start) |
+| Delay to Bronze during that same run | — | p50 9 s, p95 16 s |
 | Rebuild all Silver and Gold from Bronze, 1 million rows | Measured | **53 s** |
 | Join small files in Bronze (2.3 million events) | — | 103 files become 1; the same query goes from 0.93 s to 0.24 s |
 | 10 million events | Reached | **Not done**: 1 million rows and 2.3 million events |
@@ -104,4 +105,7 @@ In Spanish: [reading the log instead of polling](docs/decisiones/0001-captura-de
 - **A renamed column stops the updates** until someone decides. That is on purpose: old and correct is better than new and wrong.
 - Gold is replaced table by table: for a couple of seconds, one table can be newer than another.
 - **8 GB is not enough for everything at once.** On this laptop, Airflow and the dashboard were tested one at a time.
+- **The delay to Gold was measured once**, starting from 100,000 rows. Most of it is waiting for the next run; with a million rows each build also takes longer (115 s).
+- **A pipeline can look healthy and not write.** It happened twice ([report](docs/informes/2026-12-27-fallos-y-rendimiento.md)). Failed tasks are now [noticed and restarted](scripts/connect-health.sh), but there is no automatic alert when data gets old; only the dashboard shows it.
+- **In test 4 the lateness is simulated:** the events are held back and stamped 24 hours old. The order in which they arrive is real.
 - Each failure was run once. Failure 8 has not been repeated since [its clean-up was fixed](docs/informes/2026-12-27-fallos-y-rendimiento.md): it left Debezium stopped after giving a correct result.
