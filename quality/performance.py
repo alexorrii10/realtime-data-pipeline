@@ -1,6 +1,6 @@
 """Delay of each change until Bronze, and size of the lake.
 
-usage: performance.py [minutes]     looks at the changes made at the source in the last N minutes (default 10)
+usage: performance.py [minutes] [until]     changes made at the source in the N minutes (default 10) before `until` (Unix time, default now)
 The delay ends when the Iceberg snapshot that contains the change is committed: only then can it be read.
 Run it before compact.py, which rewrites the files into new snapshots.
 """
@@ -14,7 +14,8 @@ import trino
 
 minutes = float(sys.argv[1]) if len(sys.argv) > 1 else 10
 cur = trino.dbapi.connect(host=os.environ.get("TRINO_HOST", "trino"), port=8080, user="quality", catalog="lake", schema="bronze").cursor()
-since = int((time.time() - minutes * 60) * 1000)
+until = float(sys.argv[2]) if len(sys.argv) > 2 else time.time()
+since = int((until - minutes * 60) * 1000)
 
 
 def one(sql):
@@ -29,7 +30,7 @@ with files as (
 ),
 delays as (
   select to_unixtime(f.committed_at) - r.__source_ts_ms / 1000e0 as s, r.__source_ts_ms / 1000e0 as at, to_unixtime(f.committed_at) as done
-  from reservations r join files f on f.path = r."$path" where r.__source_ts_ms >= {since}
+  from reservations r join files f on f.path = r."$path" where r.__source_ts_ms between {since} and {int(until * 1000)}
 )
 select count(*), approx_percentile(s, 0.5), approx_percentile(s, 0.95), max(s), max(at) - min(at), max(done) - min(at) from delays""")
 result = {

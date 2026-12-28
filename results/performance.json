@@ -59,5 +59,24 @@
    "rows": 2344138,
    "query_s": 0.24
   }
+ },
+ "to_gold_100_per_second": {
+  "changes": 160149,
+  "publications": 4,
+  "between_publications_s": [
+   581,
+   605,
+   588
+  ],
+  "delay_p50_s": 311,
+  "delay_p95_s": 598,
+  "delay_max_s": 638
+ },
+ "to_bronze_during_gold_run": {
+  "changes": 187761,
+  "delay_p50_s": 8.6,
+  "delay_p95_s": 15.6,
+  "delay_max_s": 32.1,
+  "changes_per_s_to_bronze": 95
  }
 }
