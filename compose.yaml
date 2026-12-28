@@ -48,6 +48,9 @@ services:
       CONFIG_STORAGE_TOPIC: connect-configs
       OFFSET_STORAGE_TOPIC: connect-offsets
       STATUS_STORAGE_TOPIC: connect-status
+      # Without traffic, Connect only wakes up the sink this often. The default is 60 s, and the sink has 45 s to
+      # join its own control group: after a restart with no traffic it never joined and never wrote again.
+      OFFSET_FLUSH_INTERVAL_MS: 5000
       KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
       VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
       CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
@@ -58,11 +61,12 @@ services:
       CONNECT_CONFIG_PROVIDERS_FILE_CLASS: org.apache.kafka.common.config.provider.FileConfigProvider
       AWS_REGION: us-east-1
       HEAP_OPTS: -Xms512m -Xmx1024m
-    volumes: ["./secrets/connect.properties:/secrets/connect.properties:ro"]
+    volumes: ["./secrets/connect.properties:/secrets/connect.properties:ro", "./scripts/connect-health.sh:/scripts/connect-health.sh:ro"]
     depends_on: { kafka: { condition: service_healthy }, postgres: { condition: service_healthy }, catalog: { condition: service_healthy } }
     ports: ["127.0.0.1:8083:8083"]
-    # Answering is not enough: a task can stay FAILED for an hour while the API returns 200.
-    healthcheck: { test: [CMD-SHELL, "curl -fs 'http://localhost:8083/connectors?expand=status' -o /tmp/status && ! grep -q '\"FAILED\"' /tmp/status"], interval: 5s, retries: 40 }
+    # Answering is not enough: a task can stay FAILED for an hour while the API returns 200, and Connect never
+    # restarts it. This does, and stays unhealthy until it works.
+    healthcheck: { test: [CMD, sh, /scripts/connect-health.sh], interval: 10s, retries: 20 }
     mem_limit: 1900m # with 1.5 GB it was killed during the copy after failure 8; it recovered on its own
 
   # --- Lakehouse --------------------------------------------------------------
